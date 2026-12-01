@@ -103,7 +103,7 @@ run "generic_consumers_plan" {
   }
 
   assert {
-    condition     = aws_synthetics_canary.this["consumer-b-service-health"].runtime_version == "syn-nodejs-puppeteer-17.0"
+    condition     = aws_synthetics_canary.this["consumer-b-service-health"].runtime_version == "syn-nodejs-puppeteer-19.0"
     error_message = "TRACEURL should retain the Node.js Synthetics runtime."
   }
 
