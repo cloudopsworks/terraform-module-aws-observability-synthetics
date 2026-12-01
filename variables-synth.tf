@@ -36,11 +36,11 @@
 #           Environment: "Production"
 #         preserve_lambda: true | false # (optional) Whether to preserve the Lambda function after deletion, defaults to false
 #         runtime_version: ""           # (optional) AWS Synthetics runtime version; defaults by requests_type:
-#                                       #   URL      → syn-python-selenium-11.0  (handler: canary_handler.handler)
-#                                       #   API      → syn-nodejs-puppeteer-16.0 (handler: canary_handler.handler)
-#                                       #   JSURL    → syn-nodejs-puppeteer-16.0 (handler: canary_handler.handler)
-#                                       #   TRACEURL → syn-nodejs-puppeteer-16.0 (handler: trace_canary_handler.handler)
-#                                       #   SCRIPT   → syn-nodejs-puppeteer-16.0 (handler: custom_handler.handler)
+#                                       #   URL      → syn-python-selenium-14.0  (handler: canary_handler.handler)
+#                                       #   API      → syn-nodejs-puppeteer-19.0 (handler: canary_handler.handler)
+#                                       #   JSURL    → syn-nodejs-puppeteer-19.0 (handler: canary_handler.handler)
+#                                       #   TRACEURL → syn-nodejs-puppeteer-19.0 (handler: trace_canary_handler.handler)
+#                                       #   SCRIPT   → syn-nodejs-puppeteer-19.0 (handler: custom_handler.handler)
 #         handler: ""                   # (optional) Override the canary handler function; defaults per requests_type above
 #         validation_mode: "legacy" | "strict" # (optional) Request DSL validation mode, defaults by request alias
 #         artifact_config:              # (optional) Artifact encryption override for this canary

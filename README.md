@@ -3,8 +3,7 @@
   ** 
   ** This file was automatically generated. 
   ** 1) Make all changes to `README.yaml` 
-  ** 2) Run `make init` (you only need to do this once)
-  ** 3) Run`make readme` to rebuild this file. 
+  ** 2) Run `tronador readme build` to rebuild this file.
   -->
 [![README Header][readme_header_img]][readme_header_link]
 
@@ -183,11 +182,11 @@ vpc:
 #        tags: {}                                 # (Optional) Additional tags for the canary
 #        preserve_lambda: false                   # (Optional) Preserve Lambda after deletion, defaults to false
 #        runtime_version: ""                      # (Optional) AWS Synthetics runtime version. Defaults by requests_type:
-#                                                 #   URL      → syn-python-selenium-11.0  (handler: canary_handler.handler)
-#                                                 #   API      → syn-nodejs-puppeteer-16.0 (handler: canary_handler.handler)
-#                                                 #   JSURL    → syn-nodejs-puppeteer-16.0 (handler: canary_handler.handler)
-#                                                 #   TRACEURL → syn-nodejs-puppeteer-16.0 (handler: trace_canary_handler.handler)
-#                                                 #   SCRIPT   → syn-nodejs-puppeteer-16.0 (handler: custom_handler.handler)
+#                                                 #   URL      → syn-python-selenium-14.0  (handler: canary_handler.handler)
+#                                                 #   API      → syn-nodejs-puppeteer-19.0 (handler: canary_handler.handler)
+#                                                 #   JSURL    → syn-nodejs-puppeteer-19.0 (handler: canary_handler.handler)
+#                                                 #   TRACEURL → syn-nodejs-puppeteer-19.0 (handler: trace_canary_handler.handler)
+#                                                 #   SCRIPT   → syn-nodejs-puppeteer-19.0 (handler: custom_handler.handler)
 #                                                 # Override only when targeting a specific runtime version.
 #        handler: ""                              # (Optional) Override the canary handler function. Defaults per requests_type above.
 #        validation_mode: null                    # (Optional) Validation mode: legacy | strict. Defaults by requests_type alias.
