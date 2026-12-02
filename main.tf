@@ -251,6 +251,13 @@ resource "aws_synthetics_canary" "this" {
     }
     precondition {
       condition = each.value.validation_mode == "legacy" || alltrue([
+        for request in try(each.value.canary.requests, []) :
+        try(request.include_synthetics_user_agent == true || request.include_synthetics_user_agent == false, true)
+      ])
+      error_message = "include_synthetics_user_agent must be a boolean when specified."
+    }
+    precondition {
+      condition = each.value.validation_mode == "legacy" || alltrue([
         for request in try(each.value.canary.requests, []) : (
           contains(local.supported_http_methods, upper(coalesce(try(request.method, null), "GET"))) &&
           coalesce(try(request.timeout, null), 30) > 0 &&

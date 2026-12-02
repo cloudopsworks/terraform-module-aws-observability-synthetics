@@ -2,8 +2,7 @@ requests:
   - url: "https://example.com"
     timeout: 30
     method: GET
-    headers:
-      User-Agent: "AWS Synthetics Canary"  # Will be replaced with actual canary user agent string
+    include_synthetics_user_agent: true
     assertions:
       - type: STATUS_CODE
         operator: EQUALS

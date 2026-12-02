@@ -3,15 +3,25 @@ const { EventEmitter } = require('node:events');
 const { Module } = require('node:module');
 const { test } = require('node:test');
 
-test('both Node canary handlers send the Synthetics User-Agent', async (t) => {
+test('both Node canary handlers honor include_synthetics_user_agent', async (t) => {
     const runtimeUserAgent = 'CloudWatchSynthetics/canary-test';
     let userAgentAvailable = true;
     const request = { url: 'https://example.test/health', retry: { count: 1 } };
+    const disabled = { ...request, include_synthetics_user_agent: false };
+    const enabled = { ...request, include_synthetics_user_agent: true };
+    const customHeaders = { 'uSeR-aGeNt': 'HealthProbe/2.0', Accept: 'application/json' };
+    const placeholderHeaders = { 'user-agent': 'AWS Synthetics Canary', Accept: 'application/json' };
     const config = {
         requests: [
             request,
-            { ...request, headers: { 'uSeR-aGeNt': 'HealthProbe/2.0', Accept: 'application/json' } },
-            { ...request, headers: { 'User-Agent': 'AWS Synthetics Canary' } }
+            { ...request, headers: customHeaders },
+            { ...request, headers: placeholderHeaders },
+            disabled,
+            { ...disabled, headers: customHeaders },
+            { ...disabled, headers: placeholderHeaders },
+            enabled,
+            { ...enabled, headers: customHeaders },
+            { ...enabled, headers: placeholderHeaders }
         ]
     };
     const originalConfig = structuredClone(config);
@@ -77,9 +87,15 @@ test('both Node canary handlers send the Synthetics User-Agent', async (t) => {
         sentHeaders.ordinary.length = 0;
         sentHeaders.traced.length = 0;
         const expectedHeaders = [
+            {},
+            { 'User-Agent': 'HealthProbe/2.0', Accept: 'application/json' },
+            { Accept: 'application/json' },
+            {},
+            { 'User-Agent': 'HealthProbe/2.0', Accept: 'application/json' },
+            { Accept: 'application/json' },
             { 'User-Agent': canaryAgent },
             { 'User-Agent': `${canaryAgent} HealthProbe/2.0`, Accept: 'application/json' },
-            { 'User-Agent': canaryAgent }
+            { 'User-Agent': canaryAgent, Accept: 'application/json' }
         ];
 
         for (const handler of handlers) {
@@ -90,4 +106,11 @@ test('both Node canary handlers send the Synthetics User-Agent', async (t) => {
         assert.deepEqual(config, originalConfig, 'loaded request configuration');
         userAgentAvailable = false;
     }
+
+    config.requests = [{ ...request, include_synthetics_user_agent: 'false' }];
+    for (const handler of handlers) {
+        await assert.rejects(handler(), /include_synthetics_user_agent.*boolean/i);
+    }
+    assert.equal(sentHeaders.ordinary.length, originalConfig.requests.length);
+    assert.equal(sentHeaders.traced.length, originalConfig.requests.length);
 });

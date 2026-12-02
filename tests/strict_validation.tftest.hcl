@@ -44,3 +44,21 @@ run "strict_invalid_assertion_fails" {
     aws_synthetics_canary.this["strict-invalid-bad-assertion"]
   ]
 }
+
+run "reject_quoted_user_agent_flag" {
+  command = plan
+  variables {
+    groups = [{
+      name = "strict"
+      canaries = [{
+        name          = "agent"
+        requests_type = "HTTP_API"
+        requests = [{
+          url                           = "https://example.com/health"
+          include_synthetics_user_agent = "false"
+        }]
+      }]
+    }]
+  }
+  expect_failures = [aws_synthetics_canary.this["strict-agent"]]
+}

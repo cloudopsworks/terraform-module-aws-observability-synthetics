@@ -7,6 +7,7 @@ import urllib3
 import certifi
 from typing import Dict, Any, Tuple
 from botocore.exceptions import BotoCoreError, ClientError
+from urllib3.util import SKIP_HEADER
 import traceback
 
 # AWS Synthetics imports
@@ -75,6 +76,9 @@ def validate_request_config(request: Dict[str, Any]) -> None:
     # Check for required fields based on request type
     if 'url' not in request and 'script' not in request:
         raise ValueError("Either 'url' or 'script' must be provided in request configuration")
+
+    if not isinstance(request.get('include_synthetics_user_agent', False), bool):
+        raise ValueError("'include_synthetics_user_agent' must be a boolean")
 
     # Validate method and body requirements
     if 'method' in request:
@@ -218,16 +222,22 @@ def process_url_request(request: Dict[str, Any]) -> bool:
     timeout = request.get('timeout', 30)
     configured_headers = request.get('headers') or {}
     headers = {}
-    canary_user_agent = get_canary_user_agent_string()
     configured_user_agent = None
     for name, value in configured_headers.items():
         if name.lower() == 'user-agent':
             configured_user_agent = value
         else:
             headers[name] = value
-    if configured_user_agent and configured_user_agent != "AWS Synthetics Canary":
-        canary_user_agent = f"{canary_user_agent} {configured_user_agent}"
-    headers['User-Agent'] = canary_user_agent
+    if configured_user_agent == "AWS Synthetics Canary":
+        configured_user_agent = None
+    if request.get('include_synthetics_user_agent', False):
+        canary_user_agent = get_canary_user_agent_string()
+        if configured_user_agent:
+            canary_user_agent = f"{canary_user_agent} {configured_user_agent}"
+        headers['User-Agent'] = canary_user_agent
+    else:
+        # Suppress urllib3's default when no custom user agent is configured.
+        headers['User-Agent'] = configured_user_agent if configured_user_agent is not None else SKIP_HEADER
     body = request.get('body', "")
     assertions = request.get('assertions', [])
     retry_config = request.get('retry', {'count': 3, 'interval': 5})

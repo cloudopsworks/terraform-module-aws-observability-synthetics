@@ -73,6 +73,11 @@ run "generic_consumers_plan" {
   }
 
   assert {
+    condition     = yamldecode(aws_ssm_parameter.canary_config["consumer-b-service-health"].value).requests[0].include_synthetics_user_agent == false
+    error_message = "The SSM request configuration must preserve an explicit false user-agent setting."
+  }
+
+  assert {
     condition     = aws_ssm_parameter.canary_config["consumer-b-service-health"].name == "synth-service-health-observability-prod-production-001-usea1-config"
     error_message = "SSM configuration parameter names must follow the Synthetics canary naming convention."
   }

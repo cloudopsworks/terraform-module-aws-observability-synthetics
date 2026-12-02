@@ -128,6 +128,20 @@ The canary receives that name through `CONFIG_SSM_PARAMETER_NAME` and retrieves 
 parameters belonging to the role's group and to their SSM KMS encryption context. Custom
 `SCRIPT` canaries continue to manage their own configuration and do not receive this parameter.
 
+### User-Agent header
+
+`include_synthetics_user_agent` defaults to `false`. In that mode, the handler sends only
+a configured custom `User-Agent`, leaving the header unset otherwise. The runtime or
+a proxy can still add its own header. Set the option to `true` on a request to send the
+Synthetics user-agent string and append any custom value to it. The handler treats
+the legacy `AWS Synthetics Canary` placeholder as unset.
+
+```yaml
+requests:
+  - url: "https://api.example.com/health"
+    include_synthetics_user_agent: true
+```
+
 ### Generated `inputs.yaml`
 
 ```yaml
@@ -209,6 +223,7 @@ vpc:
 #            timeout: 30                          # (Optional) Request timeout in seconds, defaults to 30
 #            method: "GET"                        # (Optional) HTTP method: GET | POST | PUT | DELETE, defaults to GET
 #            headers: {}                          # (Optional) Request headers, defaults to {}
+#            include_synthetics_user_agent: false # (Optional) Add the Synthetics identifier to User-Agent, defaults to false
 #            body: ""                             # (Optional) Request body, required if method is POST/PUT
 #            assertions:
 #              - type: "STATUS_CODE"              # (Required) Assertion type: STATUS_CODE | RESPONSE_TIME
