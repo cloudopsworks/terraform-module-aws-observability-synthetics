@@ -76,6 +76,7 @@ vpc:
 #            timeout: 30                          # (Optional) Request timeout in seconds, defaults to 30
 #            method: "GET"                        # (Optional) HTTP method: GET | POST | PUT | DELETE, defaults to GET
 #            headers: {}                          # (Optional) Request headers, defaults to {}
+#            include_synthetics_user_agent: false # (Optional) Add the Synthetics identifier to User-Agent, defaults to false
 #            body: ""                             # (Optional) Request body, required if method is POST/PUT
 #            assertions:
 #              - type: "STATUS_CODE"              # (Required) Assertion type: STATUS_CODE | RESPONSE_TIME

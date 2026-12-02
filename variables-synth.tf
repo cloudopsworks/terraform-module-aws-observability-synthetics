@@ -63,6 +63,7 @@
 #             method: GET | POST | PUT | DELETE # (optional) HTTP method for the request, defaults to GET
 #             headers:                     # (optional) Headers for the request, defaults to empty map
 #               Content-Type: "application/json"
+#             include_synthetics_user_agent: false # (Optional) Add the Synthetics identifier to User-Agent, defaults to false
 #             body: "request body"         # (optional) Body for the request, required if method is POST or PUT
 #             assertions:                # (optional) Assertions for the canary, defaults to empty list
 #               - type: STATUS_CODE # (required) Type of assertion, e.g., STATUS_CODE, RESPONSE_TIME, etc.

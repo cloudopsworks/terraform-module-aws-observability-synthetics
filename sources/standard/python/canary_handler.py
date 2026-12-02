@@ -7,6 +7,7 @@ import urllib3
 import certifi
 from typing import Dict, Any, Tuple
 from botocore.exceptions import BotoCoreError, ClientError
+from urllib3.util import SKIP_HEADER
 import traceback
 
 # AWS Synthetics imports
@@ -76,6 +77,9 @@ def validate_request_config(request: Dict[str, Any]) -> None:
     if 'url' not in request and 'script' not in request:
         raise ValueError("Either 'url' or 'script' must be provided in request configuration")
 
+    if not isinstance(request.get('include_synthetics_user_agent', False), bool):
+        raise ValueError("'include_synthetics_user_agent' must be a boolean")
+
     # Validate method and body requirements
     if 'method' in request:
         method = request['method']
@@ -125,25 +129,15 @@ def evaluate_assertion(assertion: Dict[str, Any], actual_value: Any) -> bool:
 
 
 def get_canary_user_agent_string() -> str:
-    """
-    Get the user agent string for the canary.
-    Replaces webdriver.get_canary_user_agent_string().
-
-    Returns:
-        User agent string for the canary
-    """
+    """Get the runtime user agent or the Python canary fallback."""
+    fallback = "AWS-Synthetics/1.0 (Python/urllib3)"
     try:
-        # Try to get user agent from AWS Synthetics if available
-        try:
-            return webdriver.get_canary_user_agent_string()
-        except (ImportError, AttributeError):
-            pass
-
-        # Fallback to a default user agent string
-        return "AWS-Synthetics/1.0 (Python/urllib3)"
+        return webdriver.get_canary_user_agent_string() or fallback
+    except (ImportError, AttributeError):
+        return fallback
     except Exception as e:
         logger.warning(f"Error getting canary user agent: {str(e)}")
-        return "AWS-Synthetics/1.0 (Python/urllib3)"
+        return fallback
 
 
 def make_http_request(url: str, method: str, headers: Dict[str, str], body: str, timeout: int) -> Tuple[int, str, Dict[str, Any], float]:
@@ -226,22 +220,30 @@ def process_url_request(request: Dict[str, Any]) -> bool:
     url = request['url']
     method = request.get('method', 'GET')
     timeout = request.get('timeout', 30)
-    headers = request.get('headers', {})
+    configured_headers = request.get('headers') or {}
+    headers = {}
+    configured_user_agent = None
+    for name, value in configured_headers.items():
+        if name.lower() == 'user-agent':
+            configured_user_agent = value
+        else:
+            headers[name] = value
+    if configured_user_agent == "AWS Synthetics Canary":
+        configured_user_agent = None
+    if request.get('include_synthetics_user_agent', False):
+        canary_user_agent = get_canary_user_agent_string()
+        if configured_user_agent:
+            canary_user_agent = f"{canary_user_agent} {configured_user_agent}"
+        headers['User-Agent'] = canary_user_agent
+    else:
+        # Suppress urllib3's default when no custom user agent is configured.
+        headers['User-Agent'] = configured_user_agent if configured_user_agent is not None else SKIP_HEADER
     body = request.get('body', "")
     assertions = request.get('assertions', [])
     retry_config = request.get('retry', {'count': 3, 'interval': 5})
 
     retry_count = retry_config.get('count', 3)
     retry_interval = retry_config.get('interval', 5)
-
-    # Get the Synthetics canary user agent string
-    if 'User-Agent' in headers and headers['User-Agent'] == "AWS Synthetics Canary":
-        try:
-            canary_user_agent = get_canary_user_agent_string()
-            logger.info(f"Using Synthetics canary user agent: {canary_user_agent}")
-            headers['User-Agent'] = canary_user_agent
-        except Exception as e:
-            logger.warning(f"Failed to get canary user agent string: {str(e)}")
 
     success = False
     response_time = 0
