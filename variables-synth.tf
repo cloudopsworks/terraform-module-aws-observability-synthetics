@@ -13,7 +13,7 @@
 #     secrets: # (Optional) Secrets Manager grants for the shared group role. Defaults to [].
 #       - arn: null # (Optional) Full secret ARN including its generated suffix. Defaults to null. Set exactly one of arn, id, or name.
 #         id: null # (Optional) Exact secret name or full ARN for metadata lookup. Defaults to null.
-#         name: null # (Optional) Exact secret name for metadata lookup. Defaults to null.
+#         name: null # (Optional) Exact secret name for lookup, for example cognito-idp!exampleclientid. Defaults to null.
 #         kms_key_arn: null # (Optional) Full KMS key ARN. Set at most one KMS selector. Defaults to null.
 #         kms_key_id: null # (Optional) Key ID, key ARN, alias, or alias ARN for lookup. Defaults to null.
 #         kms_key_name: null # (Optional) KMS alias name, normalized to the alias/ prefix for lookup. Defaults to null.
@@ -110,9 +110,9 @@ variable "groups" {
         length(compact([try(secret.kms_key_arn, null), try(secret.kms_key_id, null), try(secret.kms_key_name, null)])) <= 1 &&
         alltrue([
           for field, value in secret : value == null || can(regex({
-            arn          = "^arn:aws[a-z0-9-]*:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:[A-Za-z0-9/_+=.@-]+-[A-Za-z0-9]{6}$"
-            id           = "^([A-Za-z0-9/_+=.@-]+|arn:aws[a-z0-9-]*:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:[A-Za-z0-9/_+=.@-]+-[A-Za-z0-9]{6})$"
-            name         = "^[A-Za-z0-9/_+=.@-]+$"
+            arn          = "^arn:aws[a-z0-9-]*:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:([a-z0-9-]+!)?[A-Za-z0-9/_+=.@-]+-[A-Za-z0-9]{6}$"
+            id           = "^(([a-z0-9-]+!)?[A-Za-z0-9/_+=.@-]+|arn:aws[a-z0-9-]*:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:([a-z0-9-]+!)?[A-Za-z0-9/_+=.@-]+-[A-Za-z0-9]{6})$"
+            name         = "^([a-z0-9-]+!)?[A-Za-z0-9/_+=.@-]+$"
             kms_key_arn  = "^arn:aws[a-z0-9-]*:kms:[a-z0-9-]+:[0-9]{12}:key/[A-Za-z0-9-]+$"
             kms_key_id   = "^([A-Za-z0-9-]+|alias/[A-Za-z0-9/_-]+|arn:aws[a-z0-9-]*:kms:[a-z0-9-]+:[0-9]{12}:(key|alias)/[A-Za-z0-9/_-]+)$"
             kms_key_name = "^[A-Za-z0-9/_-]+$"

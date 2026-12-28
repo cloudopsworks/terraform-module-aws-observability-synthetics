@@ -24,7 +24,7 @@ vpc: # (Required) VPC configuration for canary execution.
     # secrets: # (Optional) Secrets Manager grants for the shared group role. Defaults to [].
       # - arn: null # (Optional) Full secret ARN including its generated suffix. Defaults to null. Set exactly one of arn, id, or name.
         # id: null # (Optional) Exact secret name or full ARN for metadata lookup. Defaults to null.
-        # name: null # (Optional) Exact secret name for metadata lookup. Defaults to null.
+        # name: null # (Optional) Exact secret name for lookup, for example cognito-idp!exampleclientid. Defaults to null.
         # kms_key_arn: null # (Optional) Full KMS key ARN. Set at most one KMS selector. Defaults to null.
         # kms_key_id: null # (Optional) Key ID, key ARN, alias, or alias ARN for lookup. Defaults to null.
         # kms_key_name: null # (Optional) KMS alias name, normalized to the alias/ prefix for lookup. Defaults to null.

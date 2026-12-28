@@ -115,6 +115,8 @@ usage: |-
 
   Set exactly one of `arn` (full secret ARN including the generated six-character suffix),
   `id` (an exact name or full ARN), or `name` (an exact name). Set `arn` to use the ARN directly.
+  For a secret managed by another AWS service, keep the service prefix and the `!` separator
+  in its name or ARN, for example `name: "cognito-idp!exampleclientid"`.
   The `id` and `name` fields use a metadata lookup that requires `secretsmanager:DescribeSecret` and
   `secretsmanager:GetResourcePolicy` on the Terraform provider's role.
 
@@ -177,7 +179,7 @@ usage: |-
       # secrets: # (Optional) Secrets Manager grants for the shared group role. Defaults to [].
         # - arn: null # (Optional) Full secret ARN including its generated suffix. Defaults to null. Set exactly one of arn, id, or name.
           # id: null # (Optional) Exact secret name or full ARN for metadata lookup. Defaults to null.
-          # name: null # (Optional) Exact secret name for metadata lookup. Defaults to null.
+          # name: null # (Optional) Exact secret name for lookup, for example cognito-idp!exampleclientid. Defaults to null.
           # kms_key_arn: null # (Optional) Full KMS key ARN. Set at most one KMS selector. Defaults to null.
           # kms_key_id: null # (Optional) Key ID, key ARN, alias, or alias ARN for lookup. Defaults to null.
           # kms_key_name: null # (Optional) KMS alias name, normalized to the alias/ prefix for lookup. Defaults to null.

@@ -304,6 +304,39 @@ run "resolve_secret_and_key_selectors" {
   }
 }
 
+run "resolve_service_managed_secrets" {
+  command = plan
+
+  variables {
+    groups = [{
+      name     = "managed"
+      canaries = []
+      secrets = [
+        { name = "cognito-idp!exampleclientid" },
+        { id = "cognito-idp!exampleclientid" },
+        { arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:rds!db-example-abc123" },
+      ]
+    }]
+  }
+
+  override_data {
+    target = data.aws_secretsmanager_secret.canary
+    values = { arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:cognito-idp!exampleclientid-def456" }
+  }
+
+  assert {
+    condition = (
+      data.aws_secretsmanager_secret.canary["managed/0"].name == "cognito-idp!exampleclientid" &&
+      data.aws_secretsmanager_secret.canary["managed/1"].name == "cognito-idp!exampleclientid" &&
+      toset(flatten([
+        for statement in data.aws_iam_policy_document.synthetic_policy["managed"].statement : statement.resources
+        if contains(statement.actions, "secretsmanager:GetSecretValue")
+      ])) == toset([var.groups[0].secrets[2].arn, "arn:aws:secretsmanager:us-east-1:123456789012:secret:cognito-idp!exampleclientid-def456"])
+    )
+    error_message = "Service-managed secret lookups and IAM grants must preserve the service prefix and exclamation mark."
+  }
+}
+
 run "resolve_regional_arn_ids" {
   command = plan
 
@@ -312,7 +345,7 @@ run "resolve_regional_arn_ids" {
       name     = "regional"
       canaries = []
       secrets = [{
-        id         = "arn:aws:secretsmanager:us-west-2:123456789012:secret:canary/remote-abc123"
+        id         = "arn:aws:secretsmanager:us-west-2:123456789012:secret:rds!db-remote-abc123"
         kms_key_id = "arn:aws:kms:us-west-2:123456789012:alias/canary/remote"
       }]
     }]
