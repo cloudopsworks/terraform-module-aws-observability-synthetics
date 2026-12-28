@@ -1,144 +1,141 @@
-# Module configuration
+vpc: # (Required) VPC configuration for canary execution.
+  enabled: true # (Optional) Enable VPC networking. Defaults to true.
+  vpc_id: "" # (Optional) VPC ID. Defaults to "" and is required when using a VPC.
+  subnet_ids: [] # (Optional) Canary subnet IDs. Defaults to [] and is required when using a VPC.
+  security_group_ids: [] # (Optional) Additional security group IDs. Defaults to [].
+  ipv6_allowed_for_dual_stack: null # (Optional) Allow dual-stack IPv6. Defaults to null (provider default).
 
-# vpc: (Required) VPC configuration for the Synthetics canaries
-vpc:
-  enabled: true             # (Optional) Enable VPC for canary execution, defaults to true
-  vpc_id: ""                # (Required) VPC ID to deploy canaries into
-  subnet_ids: []            # (Required) List of subnet IDs for canary execution
-  security_group_ids: []    # (Optional) Additional security group IDs, defaults to []
-  ipv6_allowed_for_dual_stack: null # (Optional) Allow IPv6 for dual-stack VPC canaries, defaults to null/provider default
+# canary_defaults: # (Optional) Module-wide canary defaults. Defaults to {}.
+  # validation_mode: null # (Optional) legacy or strict. Defaults to strict for request aliases and legacy otherwise.
+  # artifact_config: # (Optional) Default run artifact encryption. Defaults to {}.
+    # s3_encryption: # (Optional) S3 encryption settings. Defaults to the provider configuration.
+      # encryption_mode: null # (Optional) SSE_S3 or SSE_KMS. Defaults to the provider configuration.
+      # kms_key_arn: null # (Optional) KMS key ARN for SSE_KMS. Defaults to null.
+  # run_config: # (Optional) Default canary runtime settings. Defaults to {}.
+    # ephemeral_storage_mb: null # (Optional) Ephemeral storage in MB, minimum 1024. Defaults to the provider configuration.
+  # schedule_retry: # (Optional) Default schedule retry policy. Defaults to {}.
+    # max_retries: null # (Optional) Maximum scheduling retries, minimum 0. Defaults to the provider configuration.
+  # vpc: # (Optional) Default canary networking overrides. Defaults to {}.
+    # ipv6_allowed_for_dual_stack: null # (Optional) Allow dual-stack IPv6. Defaults to the vpc setting.
 
-# canary_defaults: (Optional) Module-level defaults for canary provider options and request validation
-#canary_defaults:
-#  validation_mode: null                       # (Optional) Validation mode: legacy | strict. Defaults by requests_type alias.
-#  artifact_config:
-#    s3_encryption:
-#      encryption_mode: null                   # (Optional) Artifact encryption mode: SSE_S3 | SSE_KMS, defaults to provider default
-#      kms_key_arn: null                       # (Optional) KMS key ARN when encryption_mode is SSE_KMS, defaults to null
-#  run_config:
-#    ephemeral_storage_mb: null                # (Optional) Ephemeral storage in MB, minimum 1024, defaults to provider default
-#  schedule_retry:
-#    max_retries: null                         # (Optional) Max schedule retry attempts, defaults to provider default
-#  vpc:
-#    ipv6_allowed_for_dual_stack: null         # (Optional) Allow IPv6 for dual-stack VPC canaries, defaults to null/provider default
+# groups: # (Optional) Canary groups and their execution settings. Defaults to [].
+  # - name: "" # (Required) Unique canary group name.
+    # tags: {} # (Optional) Additional group tags. Defaults to {}.
+    # secrets: # (Optional) Secrets Manager grants for the shared group role. Defaults to [].
+      # - arn: null # (Optional) Full secret ARN including its generated suffix. Defaults to null. Set exactly one of arn, id, or name.
+        # id: null # (Optional) Exact secret name or full ARN for metadata lookup. Defaults to null.
+        # name: null # (Optional) Exact secret name for metadata lookup. Defaults to null.
+        # kms_key_arn: null # (Optional) Full KMS key ARN. Set at most one KMS selector. Defaults to null.
+        # kms_key_id: null # (Optional) Key ID, key ARN, alias, or alias ARN for lookup. Defaults to null.
+        # kms_key_name: null # (Optional) KMS alias name, normalized to the alias/ prefix for lookup. Defaults to null.
+    # vpc: # (Optional) Group networking overrides. Defaults to the module VPC settings.
+      # enabled: true # (Optional) Enable VPC for this group when module VPC networking is enabled. Defaults to true.
+      # ipv6_allowed_for_dual_stack: null # (Optional) Allow dual-stack IPv6. Defaults to canary_defaults.vpc, then vpc.
+    # default_artifact_config: # (Optional) Group run artifact encryption. Defaults to canary_defaults.artifact_config.
+      # s3_encryption: # (Optional) Group S3 encryption settings.
+        # encryption_mode: null # (Optional) SSE_S3 or SSE_KMS. Defaults to null.
+        # kms_key_arn: null # (Optional) KMS key ARN for SSE_KMS. Defaults to null.
+    # default_run_config: # (Optional) Group canary runtime settings. Defaults to runtime defaults.
+      # environment_variables: {} # (Optional) Environment variables. Defaults to {}.
+      # timeout: null # (Optional) Runtime timeout in seconds. Defaults to the provider configuration.
+      # memory_mb: null # (Optional) Runtime memory in MB. Defaults to the provider configuration.
+      # tracing: null # (Optional) Enable X-Ray tracing. Defaults to the provider configuration.
+      # ephemeral_storage_mb: null # (Optional) Ephemeral storage in MB, minimum 1024. Defaults to canary_defaults.run_config.
+    # default_schedule_retry: # (Optional) Group schedule retry policy. Defaults to canary_defaults.schedule_retry.
+      # max_retries: null # (Optional) Maximum scheduling retries, minimum 0. Defaults to canary_defaults.schedule_retry.
+    # validation_mode: null # (Optional) legacy or strict. Defaults to canary_defaults.validation_mode or the request type default.
+    # canaries: # (Required) Canaries in the group. Use [] for an empty group.
+      # - name: "" # (Required) Unique canary name within the group. Use lowercase alphanumeric characters or hyphens.
+        # description: "" # (Optional) Canary description included in its alarm. Defaults to the module alarm description if omitted.
+        # enabled: true # (Optional) Start the canary. Defaults to true.
+        # tags: {} # (Optional) Additional canary tags. Defaults to {}.
+        # preserve_lambda: false # (Optional) Preserve Lambda after deleting the canary. Defaults to false.
+        #
+        ## Runtime and handler defaults depend on the resolved request type.
+        # Use syn-python-selenium-14.0 with canary_handler.handler for URL.
+        # Use syn-nodejs-puppeteer-19.0 for API, JSURL, TRACEURL, and SCRIPT.
+        # For that Node.js runtime the handlers are canary_handler.handler for API and
+        # JSURL, trace_canary_handler.handler for TRACEURL, and custom_handler.handler for SCRIPT.
+        #
+        # runtime_version: "" # (Optional) AWS Synthetics runtime version. Defaults to the referenced script or request type.
+        # handler: "" # (Optional) Handler override. Defaults to the referenced script or request type.
+        # validation_mode: null # (Optional) legacy or strict. Defaults to group, module, or request type settings.
+        # vpc: # (Optional) Canary networking overrides. Defaults to group or module VPC settings.
+          # ipv6_allowed_for_dual_stack: null # (Optional) Allow dual-stack IPv6. Defaults to group, canary_defaults.vpc, or vpc.
+        # artifact_config: # (Optional) Canary run artifact encryption. Defaults to group or module settings.
+          # s3_encryption: # (Optional) Canary S3 encryption settings.
+            # encryption_mode: null # (Optional) SSE_S3 or SSE_KMS. Defaults to null.
+            # kms_key_arn: null # (Optional) KMS key ARN for SSE_KMS. Defaults to null.
+        # schedule_expression: "rate(5 minutes)" # (Optional) CloudWatch rate or cron expression. Defaults to "rate(5 minutes)".
+        # schedule_duration: null # (Optional) Schedule duration in seconds. Defaults to the provider configuration.
+        # schedule_retry: # (Optional) Canary schedule retry policy. Defaults to group or module settings.
+          # max_retries: null # (Optional) Maximum scheduling retries, minimum 0. Defaults to group or module settings.
+        # success_retention_period: 1 # (Optional) Days to retain successful runs. Defaults to 1.
+        # failure_retention_period: 1 # (Optional) Days to retain failed runs. Defaults to 1.
+        # requests_type: "URL" # (Optional) URL, SCRIPT, API, JSURL, TRACEURL, HTTP, HTTP_API, BROWSER_URL, or BROWSER_SCRIPT. Defaults to URL.
+        # request_script: "" # (Optional) Inline script source. Defaults to empty. Provide it or request_script_ref for SCRIPT and BROWSER_SCRIPT.
+        # request_script_ref: "" # (Optional) Reusable script name from request_scripts. Defaults to unset. Its content and runtime take precedence when set.
+        # requests: # (Required) List of requests for standard canaries.
+          # - url: "" # (Required) HTTP or HTTPS endpoint for a standard request.
+            # timeout: 30 # (Optional) Request timeout in seconds. Defaults to 30.
+            # method: "GET" # (Optional) GET, POST, PUT, or DELETE. Defaults to GET.
+            # headers: {} # (Optional) Request headers. Defaults to {}.
+            # include_synthetics_user_agent: false # (Optional) Add the Synthetics identifier to User-Agent. Defaults to false.
+            # body: "" # (Optional) HTTP body. Defaults to empty. Required for POST and PUT in strict mode.
+            # assertions: # (Optional) Request assertions. Defaults to [].
+              # - type: "STATUS_CODE" # (Required) STATUS_CODE or RESPONSE_TIME.
+                # operator: "EQUALS" # (Required) EQUALS, NOT_EQUALS, GREATER_THAN, or LESS_THAN.
+                # value: 200 # (Required) Expected status code or response time in seconds.
+            # retry: # (Optional) Request retry policy. Defaults to 3 attempts, 5 seconds apart.
+              # count: 3 # (Optional) Number of attempts, including the first. Defaults to 3.
+              # interval: 5 # (Optional) Seconds between attempts. Defaults to 5.
+        # run_config: # (Optional) Canary runtime settings. Defaults to group or runtime settings.
+          # environment_variables: {} # (Optional) Environment variables merged over the group map. Defaults to {}.
+          # timeout: null # (Optional) Runtime timeout in seconds. Defaults to the group or provider configuration.
+          # memory_mb: null # (Optional) Runtime memory in MB. Defaults to the group or provider configuration.
+          # tracing: null # (Optional) Enable X-Ray tracing. Defaults to the group or provider configuration.
+          # ephemeral_storage_mb: null # (Optional) Ephemeral storage in MB, minimum 1024. Defaults to group or module settings.
+        # alarms: # (Optional) CloudWatch alarms for this canary. Defaults to the module alarm settings.
+          # enabled: true # (Optional) Create alarms when create_alarms is true. Defaults to true.
+          # priority: 4 # (Optional) Alarm priority in tags and names, typically 1 through 5. Defaults to 4.
+          # description: "" # (Optional) Compatibility field. Defaults to empty. The alarm uses the canary description or alarms_defaults.description.
+          # evaluation_periods: "1" # (Optional) Evaluation periods. Defaults to alarms_defaults.evaluation_periods.
+          # period: "900" # (Optional) Evaluation period in seconds. Defaults to alarms_defaults.period.
+          # threshold: "90" # (Optional) Alarm threshold. Defaults to alarms_defaults.threshold.
+          # metric: "SuccessPercent" # (Optional) SuccessPercent, Failure, or Duration. Defaults to alarms_defaults.metric.
+          # condition: "LessThanThreshold" # (Optional) GreaterThanOrEqualToThreshold, GreaterThanThreshold, LessThanThreshold, or LessThanOrEqualToThreshold. Defaults to alarms_defaults.condition.
+          # statistic: "Average" # (Optional) SampleCount, Average, Sum, Minimum, or Maximum. Defaults to Sum for Failure and Average otherwise.
+          # notifications: # (Optional) Extra SNS notifications in addition to the default topic. Defaults to [].
+            # - sns_topic_name: "" # (Optional) SNS topic name for lookup. Defaults to "".
+            # - sns_topic_arn: "" # (Optional) SNS topic ARN. Defaults to "".
 
-# groups: (Optional) Canary groups and canaries configuration, defaults to []
-#groups:
-#  - name: ""                                     # (Required) Name of the canary group
-#    tags: {}                                     # (Optional) Additional tags for the group
-#    vpc:
-#      enabled: true                              # (Optional) Override VPC for group, defaults to true
-#      ipv6_allowed_for_dual_stack: null          # (Optional) Allow IPv6 for dual-stack canaries in this group, defaults to module VPC setting
-#    default_artifact_config:
-#      s3_encryption:
-#        encryption_mode: null                    # (Optional) Artifact encryption mode: SSE_S3 | SSE_KMS, defaults to module/provider default
-#        kms_key_arn: null                        # (Optional) KMS key ARN when encryption_mode is SSE_KMS, defaults to null
-#    default_run_config:
-#      environment_variables: {}                  # (Optional) Environment variables, defaults to {}
-#      timeout: null                              # (Optional) Timeout in seconds, defaults to null
-#      memory_mb: null                            # (Optional) Memory in MB, defaults to null
-#      tracing: null                              # (Optional) Enable X-Ray tracing, defaults to null
-#      ephemeral_storage_mb: null                 # (Optional) Ephemeral storage in MB, minimum 1024, defaults to module/provider default
-#    default_schedule_retry:
-#      max_retries: null                          # (Optional) Max schedule retry attempts, defaults to module/provider default
-#    validation_mode: null                        # (Optional) Validation mode: legacy | strict. Defaults by requests_type alias.
-#    canaries:
-#      - name: ""                                 # (Required) Canary name (alphanumeric + hyphens)
-#        description: ""                          # (Optional) Canary description
-#        enabled: true                            # (Optional) Enable canary, defaults to true
-#        tags: {}                                 # (Optional) Additional tags for the canary
-#        preserve_lambda: false                   # (Optional) Preserve Lambda after deletion, defaults to false
-#        runtime_version: ""                      # (Optional) AWS Synthetics runtime version. Defaults by requests_type:
-#                                                 #   URL      → syn-python-selenium-14.0  (handler: canary_handler.handler)
-#                                                 #   API      → syn-nodejs-puppeteer-19.0 (handler: canary_handler.handler)
-#                                                 #   JSURL    → syn-nodejs-puppeteer-19.0 (handler: canary_handler.handler)
-#                                                 #   TRACEURL → syn-nodejs-puppeteer-19.0 (handler: trace_canary_handler.handler)
-#                                                 #   SCRIPT   → syn-nodejs-puppeteer-19.0 (handler: custom_handler.handler)
-#                                                 # Override only when targeting a specific runtime version.
-#        handler: ""                              # (Optional) Override the canary handler function. Defaults per requests_type above.
-#        validation_mode: null                    # (Optional) Validation mode: legacy | strict. Defaults by requests_type alias.
-#        artifact_config:
-#          s3_encryption:
-#            encryption_mode: null                # (Optional) Artifact encryption mode: SSE_S3 | SSE_KMS, defaults to group/module/provider default
-#            kms_key_arn: null                    # (Optional) KMS key ARN when encryption_mode is SSE_KMS, defaults to null
-#        schedule_expression: "rate(5 minutes)"  # (Optional) CloudWatch schedule expression, defaults to "rate(5 minutes)"
-#        schedule_duration: null                  # (Optional) Duration in seconds for schedule, defaults to null
-#        schedule_retry:
-#          max_retries: null                      # (Optional) Max schedule retry attempts, defaults to group/module/provider default
-#        success_retention_period: 1              # (Optional) Days to retain successful run artifacts, defaults to 1
-#        failure_retention_period: 1              # (Optional) Days to retain failed run artifacts, defaults to 1
-#        requests_type: "URL"                     # (Required) Request type: URL | SCRIPT | API | JSURL | TRACEURL | HTTP | HTTP_API | BROWSER_URL | BROWSER_SCRIPT
-#        request_script: ""                       # (Optional) Inline script content, required if requests_type is SCRIPT
-#        request_script_ref: ""                   # (Optional) Script name reference (from request_scripts var), alternative to request_script.
-#                                                 #   When set, runtime_version and handler are inherited from the referenced script definition.
-#        requests:
-#          - url: ""                              # (Required if requests_type is URL/API) Endpoint URL
-#            timeout: 30                          # (Optional) Request timeout in seconds, defaults to 30
-#            method: "GET"                        # (Optional) HTTP method: GET | POST | PUT | DELETE, defaults to GET
-#            headers: {}                          # (Optional) Request headers, defaults to {}
-#            include_synthetics_user_agent: false # (Optional) Add the Synthetics identifier to User-Agent, defaults to false
-#            body: ""                             # (Optional) Request body, required if method is POST/PUT
-#            assertions:
-#              - type: "STATUS_CODE"              # (Required) Assertion type: STATUS_CODE | RESPONSE_TIME
-#                operator: "EQUALS"               # (Required) Operator: EQUALS | NOT_EQUALS | GREATER_THAN | LESS_THAN
-#                value: 200                       # (Required) Expected value
-#            retry:
-#              count: 3                           # (Optional) Retry attempts, defaults to 3
-#              interval: 5                        # (Optional) Seconds between retries, defaults to 5
-#        run_config:
-#          environment_variables: {}              # (Optional) Environment variables, defaults to {}
-#          timeout: null                          # (Optional) Timeout in seconds, defaults to null
-#          memory_mb: null                        # (Optional) Memory in MB, defaults to null
-#          tracing: null                          # (Optional) Enable X-Ray tracing, defaults to null
-#          ephemeral_storage_mb: null             # (Optional) Ephemeral storage in MB, minimum 1024, defaults to group/module/provider default
-#        alarms:
-#          enabled: true                          # (Optional) Create alarms for canary, defaults to true
-#          priority: 4                            # (Optional) Alarm priority 1-5, defaults to 4
-#          description: ""                        # (Optional) Alarm description
-#          evaluation_periods: "1"               # (Optional) Evaluation periods, defaults to "1"
-#          period: "900"                         # (Optional) Period in seconds, defaults to "900" (15 min)
-#          threshold: "90"                       # (Optional) SuccessPercent threshold, defaults to "90"
-#          metric: "SuccessPercent"              # (Optional) CloudWatch metric: SuccessPercent | Failed | Duration
-#          condition: "LessThanThreshold"        # (Optional) Alarm condition, defaults to "LessThanThreshold"
-#          statistic: "Average"                  # (Optional) Statistic: Average | Sum | Minimum | Maximum
-#          notifications:
-#            - sns_topic_name: ""               # (Optional) SNS topic name for notifications
-#            - sns_topic_arn: ""                # (Optional) SNS topic ARN for notifications
+# default_sns_topic_name: "" # (Optional) Default SNS topic name for alarm notifications. Defaults to "".
 
-# default_sns_topic_name: (Optional) Default SNS topic name for alarm notifications, defaults to ""
-#default_sns_topic_name: ""
+# create_alarms: true # (Optional) Enable CloudWatch alarms for canaries. Defaults to true.
 
-# create_alarms: (Optional) Create CloudWatch alarms for all Synthetics canaries, defaults to true
-#create_alarms: true
+# alarms_defaults: # (Optional) Module-wide alarm defaults. Defaults to {} with the settings below.
+  # enabled: true # (Optional) Compatibility field. Defaults to true. Use create_alarms to control module-wide alarm creation.
+  # evaluation_periods: "1" # (Optional) Minimum number of periods for evaluation. Defaults to "1".
+  # period: "900" # (Optional) Evaluation period in seconds. Defaults to "900".
+  # threshold: "90" # (Optional) Alarm threshold. Defaults to "90".
+  # metric: "SuccessPercent" # (Optional) SuccessPercent, Failure, or Duration. Defaults to SuccessPercent.
+  # condition: "LessThanThreshold" # (Optional) GreaterThanOrEqualToThreshold, GreaterThanThreshold, LessThanThreshold, or LessThanOrEqualToThreshold. Defaults to LessThanThreshold.
+  # description: "This alarm is triggered when the canary fails." # (Optional) Default alarm description. Defaults to the example shown.
 
-# alarms_defaults: (Optional) Default CloudWatch alarm settings applied to all canaries
-#alarms_defaults:
-#  enabled: true                              # (Optional) Enable alarms globally, defaults to true
-#  evaluation_periods: "1"                   # (Optional) Evaluation periods, defaults to "1"
-#  period: "900"                             # (Optional) Period in seconds, defaults to "900" (15 min)
-#  threshold: "90"                           # (Optional) Alarm threshold percentage, defaults to "90"
-#  metric: "SuccessPercent"                  # (Optional) Metric name, defaults to "SuccessPercent"
-#  condition: "LessThanThreshold"            # (Optional) Alarm condition, defaults to "LessThanThreshold"
-#  description: "This alarm is triggered when the canary fails." # (Optional) Default alarm description
+# request_scripts: # (Optional) Reusable scripts referenced by request_script_ref. Defaults to [].
+  # - name: "" # (Required) Unique script reference name.
+    # content: | # (Required) Python or Node.js script source.
+    # runtime_version: "" # (Required) AWS Synthetics runtime version, for example syn-nodejs-puppeteer-19.0.
+    # handler: "custom_handler.handler" # (Optional) Handler function name. Defaults to custom_handler.handler.
 
-# request_scripts: (Optional) Reusable script definitions referenced by canaries via request_script_ref, defaults to []
-#request_scripts:
-#  - name: ""                                # (Required) Script reference name, used in canary.request_script_ref
-#    content: |                              # (Required) Script content (Python/Node.js)
-#    runtime_version: ""                     # (Required) AWS Synthetics runtime version for this script
-#                                            #   e.g., syn-python-selenium-11.0 or syn-nodejs-puppeteer-16.0
-#    handler: ""                             # (Optional) Handler function name, defaults to custom_handler.handler
+# artifact_output_prefix: "" # (Optional) Prefix for canary run artifacts. Leading and trailing slashes are removed. Defaults to the bucket root.
 
-# artifact_output_prefix: (Optional) Prefix under the artifacts bucket for canary run artifacts, defaults to bucket root
-#artifact_output_prefix: ""
+# code_package_prefix: "upload/scripts" # (Optional) Nonempty prefix for uploaded code. Leading and trailing slashes are removed. Defaults to upload/scripts.
 
-# code_package_prefix: (Optional) Prefix under the artifacts bucket for uploaded canary code packages, defaults to "upload/scripts"
-#code_package_prefix: "upload/scripts"
+## The scaffold uses the dependency bucket ID when artifact_bucket_dependency is enabled.
+#
+# artifacts_bucket: "" # (Optional) Existing S3 bucket for canary artifacts and code. Defaults to "".
 
-# artifacts_bucket: (Optional) S3 bucket ID for storing canary run artifacts, defaults to ""
-# Note: Auto-populated from dependency output when artifact_bucket_dependency=true at scaffold time
-#artifacts_bucket: ""
-
-# create_artifacts_bucket: (Optional) Create a dedicated S3 bucket for artifacts, defaults to false
-# Note: Set to false automatically when artifact_bucket_dependency=true at scaffold time
-#create_artifacts_bucket: false
+## The scaffold disables bucket creation when artifact_bucket_dependency is enabled.
+#
+# create_artifacts_bucket: false # (Optional) Create an artifact bucket when an existing bucket is unavailable. Defaults to false.
