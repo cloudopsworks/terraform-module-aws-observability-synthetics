@@ -66,16 +66,10 @@ locals {
 }
 {{ end }}
 {{ define "azurerm_versions" }}
-terraform {
-  required_version = ">= 1.7"
-  # Complete with required providers for the module
-  required_providers {
     azurerm = {
       source  = "hashicorp/azurerm"
       version = "~> 4.59"
     }
-  }
-}
 {{ end }}
 {{ define "azurerm_vars" }}
 variable "region" {
