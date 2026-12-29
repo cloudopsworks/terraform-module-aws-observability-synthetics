@@ -7,14 +7,8 @@ locals {
 }
 {{ end }}
 {{ define "github_versions" }}
-terraform {
-  required_version = ">= 1.7"
-  # Complete with required providers for the module
-  required_providers {
     github = {
-      source = "integrations/github"
+      source  = "integrations/github"
       version = "~> 6.0"
     }
-  }
-}
 {{ end }}

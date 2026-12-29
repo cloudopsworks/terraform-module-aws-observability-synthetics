@@ -149,3 +149,314 @@ run "generic_consumers_plan" {
     error_message = "Consumer B alarm should not inherit Consumer A notification topics."
   }
 }
+
+run "group_secret_access_plan" {
+  command = plan
+
+  variables {
+    groups = [
+      {
+        name     = "with-secrets"
+        canaries = []
+        secrets = [
+          { arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:canary/default-abc123" },
+          {
+            arn         = "arn:aws:secretsmanager:us-east-1:123456789012:secret:canary/east-abc123"
+            kms_key_arn = "arn:aws:kms:us-east-1:123456789012:key/12345678-0000-0000-0000-000000000001"
+          },
+          {
+            arn         = "arn:aws:secretsmanager:us-east-1:123456789012:secret:canary/east-shared-abc123"
+            kms_key_arn = "arn:aws:kms:us-east-1:123456789012:key/12345678-0000-0000-0000-000000000001"
+          },
+          {
+            arn         = "arn:aws:secretsmanager:us-west-2:123456789012:secret:canary/west-abc123"
+            kms_key_arn = "arn:aws:kms:us-west-2:123456789012:key/12345678-0000-0000-0000-000000000002"
+          },
+        ]
+      },
+      { name = "empty-secrets", canaries = [], secrets = [] },
+      { name = "omitted-secrets", canaries = [] },
+    ]
+  }
+
+  assert {
+    condition     = length(data.aws_secretsmanager_secret.canary) == 0 && length(data.aws_kms_key.canary) == 0
+    error_message = "Explicit ARN selectors must not perform metadata lookups."
+  }
+
+  assert {
+    condition = toset(flatten([
+      for statement in data.aws_iam_policy_document.synthetic_policy["with-secrets"].statement : statement.resources
+      if contains(statement.actions, "secretsmanager:GetSecretValue") && statement.effect == "Allow"
+    ])) == toset([for secret in var.groups[0].secrets : secret.arn])
+    error_message = "GetSecretValue must allow exactly the declared secret ARNs."
+  }
+
+  assert {
+    condition = toset(flatten([
+      for statement in data.aws_iam_policy_document.synthetic_policy["with-secrets"].statement : statement.actions
+      if anytrue([for action in statement.actions : startswith(action, "secretsmanager:")])
+    ])) == toset(["secretsmanager:GetSecretValue"])
+    error_message = "GetSecretValue must be the only Secrets Manager action granted."
+  }
+
+  assert {
+    condition = length([
+      for statement in data.aws_iam_policy_document.synthetic_policy["with-secrets"].statement : statement
+      if contains(statement.actions, "kms:Decrypt")
+      ]) == 2 && alltrue([
+      for key_arn in toset([for secret in var.groups[0].secrets : secret.kms_key_arn if can(secret.kms_key_arn)]) : length([
+        for statement in data.aws_iam_policy_document.synthetic_policy["with-secrets"].statement : statement
+        if statement.effect == "Allow" &&
+        toset(statement.actions) == toset(["kms:Decrypt"]) &&
+        toset(statement.resources) == toset([key_arn]) &&
+        length(statement.condition) == 2 &&
+        anytrue([
+          for condition in statement.condition : condition.test == "StringEquals" &&
+          condition.variable == "kms:ViaService" &&
+          toset(condition.values) == toset(["secretsmanager.${split(":", key_arn)[3]}.amazonaws.com"])
+        ]) &&
+        anytrue([
+          for condition in statement.condition : condition.test == "StringEquals" &&
+          condition.variable == "kms:EncryptionContext:SecretARN" &&
+          toset(condition.values) == toset([
+            for secret in var.groups[0].secrets : secret.arn if try(secret.kms_key_arn == key_arn, false)
+          ])
+        ])
+      ]) == 1
+    ])
+    error_message = "Decrypt on each key must be allowed only for that key's secret ARNs and regional Secrets Manager service."
+  }
+
+  assert {
+    condition = alltrue([
+      for group in ["empty-secrets", "omitted-secrets"] : alltrue(flatten([
+        for statement in data.aws_iam_policy_document.synthetic_policy[group].statement : [
+          for action in statement.actions : !startswith(action, "secretsmanager:") && !startswith(action, "kms:")
+        ]
+      ]))
+    ])
+    error_message = "Empty or omitted secret lists must grant neither Secrets Manager access nor decryption permissions."
+  }
+}
+
+run "resolve_secret_and_key_selectors" {
+  command = plan
+
+  variables {
+    groups = [{
+      name     = "resolve"
+      canaries = []
+      secrets = [
+        { name = "canary/login", kms_key_id = "12345678-0000-4000-8000-000000000001" },
+        { id = "canary/login", kms_key_name = "canary/login" },
+        { name = "canary/login", kms_key_name = "alias/canary/login" },
+      ]
+    }]
+  }
+
+  override_data {
+    target = data.aws_secretsmanager_secret.canary
+    values = { arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:canary/login-abc123" }
+  }
+
+  override_data {
+    target = data.aws_kms_key.canary
+    values = { arn = "arn:aws:kms:us-east-1:123456789012:key/12345678-0000-4000-8000-000000000001" }
+  }
+
+  assert {
+    condition = (
+      length(data.aws_secretsmanager_secret.canary) == 3 &&
+      alltrue([for lookup in data.aws_secretsmanager_secret.canary : lookup.name == "canary/login"])
+    )
+    error_message = "Secret lookups must accept both names and bare IDs."
+  }
+
+  assert {
+    condition = (
+      data.aws_kms_key.canary["resolve/0"].key_id == var.groups[0].secrets[0].kms_key_id &&
+      data.aws_kms_key.canary["resolve/1"].key_id == "alias/canary/login" &&
+      data.aws_kms_key.canary["resolve/2"].key_id == "alias/canary/login"
+    )
+    error_message = "KMS lookups must accept IDs and normalize aliases to exactly one alias/ prefix."
+  }
+
+  assert {
+    condition = toset(flatten([
+      for statement in data.aws_iam_policy_document.synthetic_policy["resolve"].statement : statement.resources
+      if contains(statement.actions, "secretsmanager:GetSecretValue")
+    ])) == toset([for secret in data.aws_secretsmanager_secret.canary : secret.arn])
+    error_message = "GetSecretValue must use only the full ARNs returned by the metadata lookups."
+  }
+
+  assert {
+    condition = alltrue([
+      for index, key in data.aws_kms_key.canary : length([
+        for statement in data.aws_iam_policy_document.synthetic_policy["resolve"].statement : statement
+        if contains(statement.actions, "kms:Decrypt") && toset(statement.resources) == toset([key.arn]) && anytrue([
+          for condition in statement.condition : condition.variable == "kms:EncryptionContext:SecretARN" &&
+          toset(condition.values) == toset([data.aws_secretsmanager_secret.canary[index].arn])
+        ])
+      ]) == 1
+    ])
+    error_message = "Each KMS lookup must grant Decrypt on the resolved key ARN with the resolved secret ARN as context."
+  }
+}
+
+run "resolve_service_managed_secrets" {
+  command = plan
+
+  variables {
+    groups = [{
+      name     = "managed"
+      canaries = []
+      secrets = [
+        { name = "cognito-idp!exampleclientid" },
+        { id = "cognito-idp!exampleclientid" },
+        { arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:rds!db-example-abc123" },
+      ]
+    }]
+  }
+
+  override_data {
+    target = data.aws_secretsmanager_secret.canary
+    values = { arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:cognito-idp!exampleclientid-def456" }
+  }
+
+  assert {
+    condition = (
+      data.aws_secretsmanager_secret.canary["managed/0"].name == "cognito-idp!exampleclientid" &&
+      data.aws_secretsmanager_secret.canary["managed/1"].name == "cognito-idp!exampleclientid" &&
+      toset(flatten([
+        for statement in data.aws_iam_policy_document.synthetic_policy["managed"].statement : statement.resources
+        if contains(statement.actions, "secretsmanager:GetSecretValue")
+      ])) == toset([var.groups[0].secrets[2].arn, "arn:aws:secretsmanager:us-east-1:123456789012:secret:cognito-idp!exampleclientid-def456"])
+    )
+    error_message = "Service-managed secret lookups and IAM grants must preserve the service prefix and exclamation mark."
+  }
+}
+
+run "resolve_regional_arn_ids" {
+  command = plan
+
+  variables {
+    groups = [{
+      name     = "regional"
+      canaries = []
+      secrets = [{
+        id         = "arn:aws:secretsmanager:us-west-2:123456789012:secret:rds!db-remote-abc123"
+        kms_key_id = "arn:aws:kms:us-west-2:123456789012:alias/canary/remote"
+      }]
+    }]
+  }
+
+  override_data {
+    target = data.aws_kms_key.canary
+    values = { arn = "arn:aws:kms:us-west-2:123456789012:key/12345678-0000-0000-0000-000000000004" }
+  }
+
+  assert {
+    condition = (
+      data.aws_secretsmanager_secret.canary["regional/0"].arn == var.groups[0].secrets[0].id &&
+      data.aws_secretsmanager_secret.canary["regional/0"].region == "us-west-2" &&
+      data.aws_kms_key.canary["regional/0"].key_id == var.groups[0].secrets[0].kms_key_id &&
+      data.aws_kms_key.canary["regional/0"].region == "us-west-2"
+    )
+    error_message = "Secret IDs and KMS alias IDs supplied as ARNs must be looked up in the Region encoded by the ARN."
+  }
+}
+
+run "resolve_multiregion_key_id" {
+  command = plan
+
+  variables {
+    groups = [{
+      name     = "replica"
+      canaries = []
+      secrets = [{
+        arn        = "arn:aws:secretsmanager:us-east-1:123456789012:secret:canary/replica-abc123"
+        kms_key_id = "mrk-1234567890abcdef1234567890abcdef"
+      }]
+    }]
+  }
+
+  override_data {
+    target = data.aws_kms_key.canary
+    values = { arn = "arn:aws:kms:us-east-1:123456789012:key/mrk-1234567890abcdef1234567890abcdef" }
+  }
+
+  assert {
+    condition = anytrue([
+      for statement in data.aws_iam_policy_document.synthetic_policy["replica"].statement :
+      contains(statement.actions, "kms:Decrypt") && contains(statement.resources, data.aws_kms_key.canary["replica/0"].arn)
+    ])
+    error_message = "A bare multi-Region key ID must grant decryption on the resolved regional key ARN."
+  }
+}
+
+run "reject_conflicting_secret_selectors" {
+  command = plan
+
+  variables {
+    groups = [{
+      name     = "conflicting-secret"
+      canaries = []
+      secrets = [{
+        arn  = "arn:aws:secretsmanager:us-east-1:123456789012:secret:canary/login-abc123"
+        name = "canary/login"
+      }]
+    }]
+  }
+
+  expect_failures = [var.groups]
+}
+
+run "reject_conflicting_kms_selectors" {
+  command = plan
+
+  variables {
+    groups = [{
+      name     = "conflicting-key"
+      canaries = []
+      secrets = [{
+        arn          = "arn:aws:secretsmanager:us-east-1:123456789012:secret:canary/login-abc123"
+        kms_key_id   = "12345678-0000-4000-8000-000000000001"
+        kms_key_name = "canary/login"
+      }]
+    }]
+  }
+
+  expect_failures = [var.groups]
+}
+
+run "reject_wildcard_secret_arn" {
+  command = plan
+
+  variables {
+    groups = [{
+      name     = "bad-secret-arn"
+      canaries = []
+      secrets  = [{ arn = "arn:aws:secretsmanager:us-east-1:123456789012:secret:canary/*" }]
+    }]
+  }
+
+  expect_failures = [var.groups]
+}
+
+run "reject_wildcard_kms_key_arn" {
+  command = plan
+
+  variables {
+    groups = [{
+      name     = "bad-key-arn"
+      canaries = []
+      secrets = [{
+        arn         = "arn:aws:secretsmanager:us-east-1:123456789012:secret:canary/login-abc123"
+        kms_key_arn = "arn:aws:kms:us-east-1:123456789012:key/*"
+      }]
+    }]
+  }
+
+  expect_failures = [var.groups]
+}

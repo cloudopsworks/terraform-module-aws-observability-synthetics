@@ -12,10 +12,6 @@ locals {
 }
 {{ end }}
 {{ define "gcp_versions" }}
-terraform {
-  required_version = ">= 1.7"
-  # Complete with required providers for the module
-  required_providers {
     google = {
       source  = "hashicorp/google"
       version = "~> 7.0"
@@ -24,6 +20,4 @@ terraform {
       source  = "hashicorp/google-beta"
       version = "~> 7.0"
     }
-  }
-}
 {{ end }}

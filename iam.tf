@@ -83,6 +83,37 @@ data "aws_iam_policy_document" "synthetic_policy" {
     ]
   }
   dynamic "statement" {
+    for_each = length(local.group_secrets[each.key]) > 0 ? [local.group_secrets[each.key]] : []
+    content {
+      sid       = "AllowGroupSecretRead"
+      effect    = "Allow"
+      actions   = ["secretsmanager:GetSecretValue"]
+      resources = [for secret in statement.value : secret.arn]
+    }
+  }
+  dynamic "statement" {
+    for_each = {
+      for secret in local.group_secrets[each.key] : secret.kms_key_arn => secret.arn...
+      if try(secret.kms_key_arn, null) != null
+    }
+    iterator = kms_key
+    content {
+      effect    = "Allow"
+      actions   = ["kms:Decrypt"]
+      resources = [kms_key.key]
+      condition {
+        test     = "StringEquals"
+        variable = "kms:ViaService"
+        values   = ["secretsmanager.${split(":", kms_key.key)[3]}.amazonaws.com"]
+      }
+      condition {
+        test     = "StringEquals"
+        variable = "kms:EncryptionContext:SecretARN"
+        values   = distinct(kms_key.value)
+      }
+    }
+  }
+  dynamic "statement" {
     for_each = length(local.standard_synthetic_keys_by_group[each.key]) == 0 ? [] : [local.standard_synthetic_keys_by_group[each.key]]
     content {
       sid    = "AllowCanaryConfigRead"
